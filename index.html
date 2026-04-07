@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Color Tools - 色彩工具箱</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); min-height: 100vh; padding: 40px 20px; color: #fff; }
+        .container { max-width: 900px; margin: 0 auto; }
+        h1 { text-align: center; margin-bottom: 40px; font-size: 2.5rem; background: linear-gradient(90deg, #00d9ff, #a855f7); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .card { background: rgba(255,255,255,0.05); border-radius: 20px; padding: 30px; margin-bottom: 25px; backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); }
+        .card h2 { font-size: 1.3rem; margin-bottom: 20px; color: #00d9ff; }
+        .input-group { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+        input[type="text"], input[type="number"] { flex: 1; min-width: 120px; padding: 12px 16px; border: 2px solid rgba(255,255,255,0.1); border-radius: 10px; background: rgba(0,0,0,0.3); color: #fff; font-size: 1rem; }
+        input:focus { outline: none; border-color: #00d9ff; }
+        button { padding: 12px 24px; border: none; border-radius: 10px; background: linear-gradient(135deg, #00d9ff, #a855f7); color: #fff; font-size: 1rem; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; }
+        button:hover { transform: translateY(-2px); box-shadow: 0 10px 30px rgba(0,217,255,0.3); }
+        .color-display { display: flex; gap: 15px; flex-wrap: wrap; margin-top: 20px; }
+        .color-box { width: 80px; height: 80px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; text-shadow: 0 2px 4px rgba(0,0,0,0.5); cursor: pointer; transition: transform 0.2s; }
+        .color-box:hover { transform: scale(1.1); }
+        .palette { display: flex; gap: 10px; flex-wrap: wrap; }
+        .palette-color { width: 60px; height: 60px; border-radius: 10px; cursor: pointer; transition: transform 0.2s; }
+        .palette-color:hover { transform: scale(1.1); }
+        .result { background: rgba(0,0,0,0.3); padding: 15px; border-radius: 10px; font-family: 'Courier New', monospace; margin-top: 15px; word-break: break-all; }
+        .formats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-top: 15px; }
+        .format-item { background: rgba(255,255,255,0.05); padding: 10px 15px; border-radius: 8px; font-size: 0.9rem; }
+        .format-label { color: #888; font-size: 0.8rem; }
+        .format-value { color: #00d9ff; }
+        .slider-container { margin: 15px 0; }
+        .slider-container label { display: block; margin-bottom: 8px; color: #aaa; }
+        input[type="range"] { width: 100%; height: 8px; border-radius: 4px; background: rgba(255,255,255,0.1); -webkit-appearance: none; }
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: linear-gradient(135deg, #00d9ff, #a855f7); cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎨 Color Tools</h1>
+        
+        <div class="card">
+            <h2>HEX 转多种格式</h2>
+            <div class="input-group">
+                <input type="text" id="hexInput" placeholder="#00d9ff 或 00d9ff" value="#a855f7">
+                <button onclick="convertColor()">转换</button>
+            </div>
+            <div id="convertResult" class="formats"></div>
+        </div>
+
+        <div class="card">
+            <h2>调色板生成</h2>
+            <div class="input-group">
+                <input type="text" id="baseColor" placeholder="基础颜色 (#000000)" value="#00d9ff">
+                <button onclick="generatePalette()">生成调色板</button>
+            </div>
+            <div class="palette" id="paletteResult"></div>
+        </div>
+
+        <div class="card">
+            <h2>RGB 滑块调色</h2>
+            <div class="slider-container">
+                <label>R: <span id="rVal">0</span></label>
+                <input type="range" id="rSlider" min="0" max="255" value="0" oninput="updateRGB()">
+            </div>
+            <div class="slider-container">
+                <label>G: <span id="gVal">0</span></label>
+                <input type="range" id="gSlider" min="0" max="255" value="217" oninput="updateRGB()">
+            </div>
+            <div class="slider-container">
+                <label>B: <span id="bVal">0</span></label>
+                <input type="range" id="bSlider" min="0" max="255" value="255" oninput="updateRGB()">
+            </div>
+            <div id="rgbDisplay" class="result"></div>
+        </div>
+
+        <div class="card">
+            <h2>随机颜色生成</h2>
+            <button onclick="generateRandom()">生成随机颜色</button>
+            <div class="palette" id="randomColors"></div>
+        </div>
+    </div>
+
+    <script>
+        function hexToRgb(hex) {
+            hex = hex.replace('#', '');
+            if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
+            const num = parseInt(hex, 16);
+            return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+        }
+
+        function rgbToHsl(r, g, b) {
+            r /= 255; g /= 255; b /= 255;
+            const max = Math.max(r, g, b), min = Math.min(r, g, b);
+            let h, s, l = (max + min) / 2;
+            if (max === min) { h = s = 0; } else {
+                const d = max - min;
+                s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+                switch (max) {
+                    case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
+                    case g: h = ((b - r) / d + 2) / 6; break;
+                    case b: h = ((r - g) / d + 4) / 6; break;
+                }
+            }
+            return { h: Math.round(h * 360), s: Math.round(s * 100), l: Math.round(l * 100) };
+        }
+
+        function componentToHex(c) {
+            const hex = c.toString(16);
+            return hex.length === 1 ? '0' + hex : hex;
+        }
+
+        function rgbToHex(r, g, b) {
+            return '#' + componentToHex(r) + componentToHex(g) + componentToHex(b);
+        }
+
+        function convertColor() {
+            const hex = document.getElementById('hexInput').value;
+            const rgb = hexToRgb(hex);
+            const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
+            const cmyk = {
+                c: Math.round((1 - rgb.r / 255) * 100),
+                m: Math.round((1 - rgb.g / 255) * 100),
+                y: Math.round((1 - rgb.b / 255) * 100),
+                k: 0
+            };
+            document.getElementById('convertResult').innerHTML = `
+                <div class="format-item"><span class="format-label">HEX</span><br><span class="format-value">${rgbToHex(rgb.r, rgb.g, rgb.b).toUpperCase()}</span></div>
+                <div class="format-item"><span class="format-label">RGB</span><br><span class="format-value">rgb(${rgb.r}, ${rgb.g}, ${rgb.b})</span></div>
+                <div class="format-item"><span class="format-label">HSL</span><br><span class="format-value">hsl(${hsl.h}, ${hsl.s}%, ${hsl.l}%)</span></div>
+                <div class="format-item"><span class="format-label">CMYK</span><br><span class="format-value">cmyk(${cmyk.c}%, ${cmyk.m}%, ${cmyk.y}%, ${cmyk.k}%)</span></div>
+            `;
+        }
+
+        function generatePalette() {
+            const base = hexToRgb(document.getElementById('baseColor').value);
+            const colors = [];
+            for (let i = 0; i < 5; i++) {
+                const factor = 0.3 + i * 0.1;
+                const r = Math.min(255, Math.round(base.r + (255 - base.r) * factor));
+                const g = Math.min(255, Math.round(base.g + (255 - base.g) * factor));
+                const b = Math.min(255, Math.round(base.b + (255 - base.b) * factor));
+                colors.push(rgbToHex(r, g, b));
+            }
+            document.getElementById('paletteResult').innerHTML = colors.map(c => `<div class="palette-color" style="background:${c}" onclick="copyToClip('${c}')" title="点击复制">${c}</div>`).join('');
+        }
+
+        function updateRGB() {
+            const r = parseInt(document.getElementById('rSlider').value);
+            const g = parseInt(document.getElementById('gSlider').value);
+            const b = parseInt(document.getElementById('bSlider').value);
+            document.getElementById('rVal').textContent = r;
+            document.getElementById('gVal').textContent = g;
+            document.getElementById('bVal').textContent = b;
+            const hex = rgbToHex(r, g, b).toUpperCase();
+            document.getElementById('rgbDisplay').innerHTML = `
+                <div style="display:flex;align-items:center;gap:15px;">
+                    <div style="width:60px;height:60px;background:${hex};border-radius:10px;"></div>
+                    <div>HEX: ${hex}<br>RGB: rgb(${r}, ${g}, ${b})</div>
+                </div>
+            `;
+        }
+
+        function generateRandom() {
+            const colors = [];
+            for (let i = 0; i < 6; i++) {
+                colors.push(rgbToHex(Math.floor(Math.random()*256), Math.floor(Math.random()*256), Math.floor(Math.random()*256)));
+            }
+            document.getElementById('randomColors').innerHTML = colors.map(c => `<div class="palette-color" style="background:${c}" onclick="copyToClip('${c}')" title="点击复制">${c}</div>`).join('');
+        }
+
+        function copyToClip(text) {
+            navigator.clipboard.writeText(text).then(() => alert('已复制: ' + text));
+        }
+
+        convertColor();
+        updateRGB();
+    </script>
+</body>
+</html>
